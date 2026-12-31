@@ -1,6 +1,6 @@
 # EPREST Certificados · Guia visual
 
-Esta edição aplica a direção B ao painel e a direção C com desenho modernista ao documento. O arquivo de estilos é `public/style.css`. A escolha visual fica em `eprest-tema` no navegador, com valores `light` ou `dark`. Sem preferência salva, o tema acompanha o dispositivo.
+Esta edição aplica a direção B ao painel e o modelo clássico ao certificado. O arquivo de estilos é `public/style.css`. A escolha visual fica em `eprest-tema` no navegador, com valores `light` ou `dark`. Sem preferência salva, o tema acompanha o dispositivo.
 
 ## Paleta do painel
 
@@ -27,12 +27,12 @@ Os estados válido, a vencer, vencido e suspenso usam respectivamente verde, âm
 
 ## Certificado
 
-O documento mede 841,89 × 595,28 pt, A4 horizontal. O cabeçalho das duas páginas deixa o espaço central livre. O logotipo se alinha à margem esquerda e ocupa até 162 × 66 pt, preservando as proporções do arquivo. À direita ficam o QR e o AUT ID. Linhas finas separam as áreas. Os títulos usam azul EPREST e marinho, com um detalhe amarelo sob o título. A frente destaca o aluno e o curso. O verso numera o programa e encerra com o local e os dados da instituição.
+O certificado mede 841,89 × 595,28 pt, em A4 horizontal. As duas faces usam moldura azul-marinho, faixas diagonais nos cantos opostos e logotipo centralizado. O QR Code aparece no alto à direita, com o AUT ID abaixo. A frente destaca o aluno e o curso e agrupa a duração, a validade e as datas em uma faixa azul-clara. O verso apresenta o programa em linhas alternadas e os dados da instituição no rodapé.
 
-A Jost regular e negrito acompanha o pacote sob a SIL Open Font License. A Montserrat atende a edição clássica e as linhas com caracteres ausentes da Jost. A prévia SVG e o PDF partem das mesmas operações de desenho. O QR mantém o destino configurado e o AUT ID logo abaixo nas duas páginas. A empresa continua restrita ao painel.
+A Montserrat regular e negrito é incorporada aos novos PDFs. A Jost continua disponível para as prévias da v0.2. O PDF e a prévia SVG partem das mesmas instruções de desenho. O nome da empresa fica restrito ao painel.
 
 ## Aplicação da marca
 
 O Owner seleciona uma imagem e confere o resultado em fundo branco. A marca personalizada conserva as cores originais nos dois temas. O navegador redimensiona a imagem para caber em 1024 × 480 px, sem ampliar a original. O servidor recebe os pixels, gera o PNG e salva cada versão na tabela `logos`, criada automaticamente no banco local. A imagem ativa aparece no login. O acesso ao histórico exige sessão.
 
-O campo `artwork` no registro de emissão identifica a composição. Registros sem esse campo usam o modelo clássico. O valor `modern` preserva o desenho geométrico anterior. As novas emissões usam `editorial` e guardam em `brand` a referência à imagem usada na confirmação, ou um valor nulo para a marca original. O PDF arquivado permanece intacto. A troca não requer fontes externas nem novas dependências.
+O campo `artwork` identifica o modelo da emissão. Os registros novos usam `classic`. Os registros antigos sem esse campo também usam o desenho clássico. Os valores `modern` e `editorial` mantêm as duas variantes anteriores com Jost. O campo `brand` guarda a referência à imagem confirmada ou um valor nulo para a marca original. O PDF arquivado permanece intacto.

@@ -334,7 +334,7 @@ export class Store {
           code: generateID(),
           base: this.base,
           qrVersion: 1,
-          artwork: 'editorial',
+          artwork: 'classic',
           brand,
         }
         layout(record, this.base)
@@ -446,12 +446,7 @@ export class Store {
       model: s.course,
       base: s.base,
       events: this.all('SELECT * FROM events WHERE code=? ORDER BY id DESC', code),
-      pages: layout(
-        s,
-        s.qrVersion ? s.base : s.base + '/validar',
-        false,
-        !['modern', 'editorial'].includes(s.artwork),
-      ),
+      pages: layout(s, s.qrVersion ? s.base : s.base + '/validar'),
     }
   }
   verify(code) {

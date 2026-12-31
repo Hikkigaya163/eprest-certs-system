@@ -313,7 +313,7 @@ function guilloche() {
 }
 function auth() {
   root.innerHTML = `<main class="auth">
-  <aside class="cover"><div class="coverLogo">${logo()}</div>${guilloche()}<div class="coverFoot">Gestão de certificados<span>v0.2</span></div></aside>
+  <aside class="cover"><div class="coverLogo">${logo()}</div>${guilloche()}<div class="coverFoot">Gestão de certificados<span>v0.2.1</span></div></aside>
   <section><div class="authform">${logo()}<div class="eyebrow">EPREST &nbsp; / &nbsp; Certificados</div>
   <h1>Acesso da equipe</h1>
   <form id="login" method="post">
@@ -333,7 +333,7 @@ function shell() {
     <nav>${nav.map(([r, t, i], j) => (j === 3 ? '<div class="label">CADASTROS</div>' : j === 5 ? '<hr>' : '') + `<a href="#${r}" class="${r === active ? 'active' : ''}"${r === active ? ' aria-current="page"' : ''}>${icon(i)}${t}</a>`).join('')}</nav>
     <div class="sideFoot"><div class="profile"><div class="avatar">${esc(state.user.name[0].toUpperCase())}</div><div><b title="${esc(state.user.name)}">${esc(state.user.name)}</b><small>${state.user.role}</small></div>${actionIcon('Sair', 'log-out', 'logout')}</div></div>
     </aside><button class="shade" data-action="menu" aria-label="Fechar menu"></button>
-    <div class="workspace"><div class="bar">${actionIcon('Menu', 'menu', 'menu')}<span>EPREST</span><span class="slash">/</span><strong>${esc(nav.find((n) => n[0] === active)?.[1] || 'Certificados')}</strong><small>v0.2</small>${themeButton()}</div><main class="content"></main></div></div>`
+    <div class="workspace"><div class="bar">${actionIcon('Menu', 'menu', 'menu')}<span>EPREST</span><span class="slash">/</span><strong>${esc(nav.find((n) => n[0] === active)?.[1] || 'Certificados')}</strong><small>v0.2.1</small>${themeButton()}</div><main class="content"></main></div></div>`
 }
 function setView(html) {
   $('.content').innerHTML = html

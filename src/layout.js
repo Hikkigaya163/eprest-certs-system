@@ -66,7 +66,10 @@ function roman(n) {
   }
   return r
 }
-export function layout(record, base, demo = false, classic = false) {
+export function layout(record, base, demo = false) {
+  // Only archived modernist issues use the left-aligned design and Jost.
+  // The original, unversioned documents and all new issues share the classic frame.
+  const classic = !['modern', 'editorial'].includes(record.artwork)
   const { course: m, conclusion, issued, expires, cpf, name } = record
   const id = demo ? 'DEMO-0000-0000-0000' : record.code,
     url = base + '/' + id
@@ -137,7 +140,14 @@ export function layout(record, base, demo = false, classic = false) {
     }
     rect(141, 24, W - 282, 0.7, rule)
     rect(140, H - 24, W - 280, 0.7, rule)
-    page.push(['logo', mid - 61, 35, 122, 35.5])
+    if (record.brand) {
+      const { width, height, id } = record.brand
+      const scale = Math.min(156 / width, 48 / height)
+      const w = width * scale, h = height * scale
+      page.push(['logo', mid - w / 2, 52.75 - h / 2, w, h, id])
+    } else {
+      page.push(['logo', mid - 61, 35, 122, 35.5])
+    }
   }
   // Two interlocking quadrants, a disc and a triangular counterform on a 48 pt grid.
   function modernFrame(n) {

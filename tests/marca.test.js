@@ -67,10 +67,10 @@ test('O backup conserva a imagem ativa e a marca anterior', (t) => {
     restored.db.close()
   }
 })
-test('A nova composição conserva a arte geométrica somente no histórico anterior', () => {
+test('O histórico conserva as duas variantes modernistas da v0.2', () => {
   const r = sample({ ...exampleCourse, team: exampleTeam })
   const previous = layout({ ...r, artwork: 'modern' }, base, true)
-  const current = layout(r, base, true)
+  const current = layout({ ...r, artwork: 'editorial' }, base, true)
   for (let i = 0; i < 2; i++) {
     assert.ok(previous[i].filter((op) => op[0] === 'p').length > 1)
     assert.equal(current[i].filter((op) => op[0] === 'p').length, 1)
@@ -116,7 +116,7 @@ test('O lote usa o logo revisado e o histórico preserva marca e PDF após resta
       const [, x, y, w, h, id] = page.find((op) => op[0] === 'logo')
       assert.equal(id, first.id)
       assert.ok(Math.abs(w / h - 1.6) < 0.0001)
-      assert.ok(x + w < 250 && y + h < 107)
+      assert.ok(Math.abs(x + w / 2 - 841.89 / 2) < 0.01 && y >= 28 && y + h < 84)
     }
   }
   assert.equal((await PDFDocument.load(original)).getPageCount(), 2)

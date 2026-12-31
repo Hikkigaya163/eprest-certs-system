@@ -1,4 +1,4 @@
-﻿EPREST Certificados v0.2
+﻿EPREST Certificados v0.2.1
 Painel interno de emissão
 
 1. Extraia o ZIP completo. Abra INICIAR-WINDOWS.cmd e mantenha a janela aberta.

@@ -7,12 +7,20 @@ import { readFileSync } from 'node:fs'
 const base = 'https://eprest.grupoamgbrasil.com/validar'
 const sampleRecord = { ...sample({ ...exampleCourse, team: exampleTeam }), code: 'DEMO-0000-0000-0000' }
 const texts = (ops) => ops.filter((op) => op[0] === 't')
-test('A arte modernista mantém as informações, A4 e o AUT ID nas duas faces', async () => {
-  const old = layout(sampleRecord, base, false, true)
+test('O modelo clássico recupera a moldura e o alinhamento nas duas faces com tipografia geométrica', async () => {
+  const old = layout({ ...sampleRecord, artwork: 'editorial' }, base)
   const pages = layout(sampleRecord, base)
   for (let i = 0; i < 2; i++) {
-    assert.ok(texts(pages[i]).some((op) => op[5] === 3))
-    assert.ok(texts(old[i]).every((op) => op[5] < 2))
+    const logo = pages[i].find(([kind]) => kind === 'logo')
+    assert.deepEqual(logo, ['logo', 841.89 / 2 - 61, 35, 122, 35.5])
+    assert.deepEqual(pages[i][1], ['r', 0, 0, 841.89, 9, '#092746'])
+    assert.equal(pages[i].filter(([kind]) => kind === 'p').length, 9)
+    assert.ok(texts(pages[i]).every((op) => op[5] < 2))
+    const title = texts(pages[i]).find((op) =>
+      op[3] === (i === 0 ? 'CERTIFICADO DE CONCLUSÃO' : 'CONTEÚDO PROGRAMÁTICO'),
+    )
+    assert.ok(Math.abs(title[1] + title[7] / 2 - 841.89 / 2) < 0.01)
+    assert.ok(texts(old[i]).some((op) => op[5] === 3))
     const data = (p) =>
       texts(p[i])
         .map((op) => op[3])
@@ -63,8 +71,17 @@ test('A seleção da arte preserva documentos gravados antes do redesign', async
   assert.deepEqual(db.detail(record.code).pages, layout(record, base))
   // Reproduce a stored v0.1 fixture, with its original PDF and no artwork field.
   const { artwork, ...v01 } = record
-  assert.equal(artwork, 'editorial')
-  const legacyPages = layout(v01, base, false, true)
+  assert.equal(artwork, 'classic')
+  for (const previous of ['editorial', 'modern']) {
+    const archived = { ...v01, artwork: previous }
+    const pages = layout(archived, base)
+    assert.ok(pages.every((ops) => ops.find(([kind]) => kind === 'logo')[1] === 48))
+    const bytes = await pdf(pages, record.code)
+    db.run('UPDATE certs SET snapshot=?,pdf=? WHERE code=?', JSON.stringify(archived), bytes, record.code)
+    assert.deepEqual(db.detail(record.code).pages, pages)
+    assert.deepEqual(Buffer.from(db.download(record.code)), bytes)
+  }
+  const legacyPages = layout(v01, base)
   const original = await pdf(legacyPages, record.code)
   db.run('UPDATE certs SET snapshot=?,pdf=? WHERE code=?', JSON.stringify(v01), original, record.code)
   assert.deepEqual(db.detail(record.code).pages, legacyPages)

@@ -1,4 +1,4 @@
-# EPREST Certificados v0.2
+# EPREST Certificados v0.2.1
 
 Painel interno de emissão de certificados. A equipe entra com e-mail e senha. O cadastro de usuários fica restrito ao Owner. Não existe formulário de inscrição pública, página de consulta nem API pública de validação neste serviço.
 
@@ -27,7 +27,7 @@ Os campos de assinatura são para preenchimento manual. Para impressão frente e
 - Em **Certificados**, procure por nome, CPF, empresa, curso ou AUT ID. Abra a linha para baixar a segunda via original e consultar o histórico. Alterações futuras nos cadastros preservam o PDF já emitido.
 - A situação **A vencer** inclui o dia do vencimento e os 30 dias anteriores. Depois disso aparece **Vencido**. A suspensão prevalece sobre as datas. Para suspender ou reativar, abra o registro como Owner e informe o motivo. A reativação preserva os prazos.
 - A suspensão fica registrada no histórico e bloqueia a segunda via e a inclusão nos novos ZIPs. Arquivos já distribuídos permanecem com os destinatários.
-- Uma combinação de CPF, curso e conclusão admite apenas uma emissão, mesmo se suspensa. A versão 0.2 não substitui um registro com erro por outra emissão com essa mesma combinação. Revise antes de confirmar.
+- Uma combinação de CPF, curso e conclusão admite apenas uma emissão, mesmo se suspensa. A versão 0.2.1 não substitui um registro com erro por outra emissão com essa mesma combinação. Revise antes de confirmar.
 
 ## Importar uma turma
 
@@ -56,13 +56,13 @@ O SQLite e os PDFs originais ficam em `dados/eprest.sqlite`. Enquanto o serviço
 
 Novos QR Codes usam `URL_CONSULTA` seguida de uma barra e do AUT ID. O padrão é `https://eprest.grupoamgbrasil.com/validar`. Defina o caminho definitivo **antes** de distribuir novos certificados. A página externa e a integração entre servidores são uma etapa posterior. Os PDFs da Alpha mantêm o endereço original. Os arquivos já baixados não mudam quando um registro é suspenso.
 
-## Atualização da v0.1 para a v0.2
+## Atualização para a v0.2.1
 
-Preserve o arquivo `.env`, o nome do projeto Compose, o volume de registros e o de cópias. A abertura do banco cria a tabela de logotipos. As tabelas anteriores continuam com a mesma estrutura. A troca do processo encerra sessões e revisões pendentes.
+Preserve o arquivo `.env`, o nome do projeto Compose e os volumes de registros e de cópias. A atualização da v0.2 não muda a estrutura do banco. Caso venha da v0.1, o aplicativo cria a tabela de logotipos automaticamente. A reinicialização encerra sessões e revisões pendentes.
 
-Antes de substituir o serviço, gere e verifique um backup. A partir da raiz da v0.2 empacotada, execute `node tools/check-upgrade.mjs --trial CAMINHO_DO_BACKUP` em ambiente isolado. A conferência usa uma cópia temporária. Depois da troca, execute `node tools/check-upgrade.mjs --check CAMINHO_DO_BACKUP` no novo serviço. O comando compara os registros da v0.1, inclusive os PDFs e eventos, sem exibir o conteúdo. Havendo atividade entre o backup e a conferência, investigue divergências antes de qualquer restauração.
+Gere um backup verificado antes de substituir o serviço. Na raiz da v0.2.1 empacotada, execute `node tools/check-upgrade.mjs --trial CAMINHO_DO_BACKUP` em ambiente isolado. O teste usa uma cópia temporária. Depois da troca, execute `node tools/check-upgrade.mjs --check CAMINHO_DO_BACKUP` no novo serviço. O utilitário compara os registros, inclusive PDFs, eventos e logotipos, sem exibir o conteúdo. Se houve atividade entre o backup e a conferência, investigue as diferenças antes de restaurar uma cópia.
 
-No Docker, prepare a imagem primeiro e use `up -d --no-deps --no-build eprest-certs` no mesmo projeto, com os mesmos arquivos Compose. Para voltar ao aplicativo anterior, selecione o commit e a imagem da v0.1 e recrie somente esse serviço. Preserve os volumes e os registros posteriores ao backup. A v0.1 permite baixar os PDFs arquivados, mas a prévia de novas emissões com marca personalizada requer a v0.2.
+No Docker, prepare a imagem primeiro e use `up -d --no-deps --no-build eprest-certs` no mesmo projeto, com os mesmos arquivos Compose. Se precisar voltar à v0.2, selecione o commit e a imagem anteriores e recrie somente esse serviço. Mantenha os volumes e os registros posteriores ao backup. Para conferir as prévias de certificados clássicos com marca personalizada, use a v0.2.1 ou posterior.
 
 ## Publicação isolada na VPS
 
@@ -94,7 +94,7 @@ O logo e o ícone vieram das referências da EPREST. As licenças das dependênc
 
 O painel usa o menu horizontal em telas largas e mantém o menu recolhível em telas menores. O ícone de sol ou lua no topo do login e do painel muda a apresentação. A preferência fica neste navegador. Na primeira abertura, o sistema segue o tema do dispositivo.
 
-As novas emissões usam a composição modernista em duas páginas A4, com Jost incorporada. O cabeçalho exibe o logotipo à esquerda e o QR com o AUT ID à direita. As prévias anteriores preservam o modelo usado na emissão. O PDF armazenado continua sendo a fonte da segunda via. O tema do painel não altera a impressão. Consulte [o guia visual](DESIGN.md).
+As novas emissões usam o certificado clássico, com Montserrat regular e negrito incorporada ao PDF. O logotipo fica centralizado e o QR Code aparece acima do AUT ID nas duas faces. As prévias de documentos emitidos na v0.2 mantêm a composição e a fonte originais. A segunda via usa o PDF arquivado. O tema do painel não altera a impressão. Consulte [o guia visual](DESIGN.md).
 
 ## Trocar o logotipo
 

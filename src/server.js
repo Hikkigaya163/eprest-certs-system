@@ -286,7 +286,7 @@ async function start() {
   }
   server.listen(port, host, () => {
     console.log(
-      '\n EPREST Certificados v0.2\n ' +
+      '\n EPREST Certificados v0.2.1\n ' +
         base +
         '\n Mantenha esta janela aberta. Para encerrar, pressione Ctrl+C.\n',
     )

@@ -60,21 +60,21 @@ async function trial(data) {
   try {
     const ready = await Promise.race([
       once(child.stdout, 'data', { signal: AbortSignal.timeout(15000) }).then(([s]) =>
-        s.toString().includes('EPREST Certificados v0.2'),
+        s.toString().includes('EPREST Certificados v0.2.1'),
       ),
       exited.then(() => false),
     ])
-    if (!ready) throw Error('Falha ao iniciar a v0.2 na cópia.')
+    if (!ready) throw Error('Falha ao iniciar a v0.2.1 na cópia.')
     for (const path of ['/health', '/api/brand', '/app.js', '/api/state']) {
       const res = await fetch(origin + path, { signal: AbortSignal.timeout(5000) })
       if (res.status !== (path === '/api/state' ? 401 : 200)) throw Error('Resposta inesperada em ' + path)
-      if (path === '/app.js' && !(await res.text()).includes('v0.2'))
+      if (path === '/app.js' && !(await res.text()).includes('v0.2.1'))
         throw Error('Versão inesperada da interface.')
       if (path === '/health' && !(await res.json()).ok) throw Error('Serviço indisponível.')
       if (path === '/api/brand' && !Object.hasOwn(await res.json(), 'logoId'))
         throw Error('Marca indisponível.')
     }
-    console.log('Teste isolado da v0.2 concluído.')
+    console.log('Teste isolado da v0.2.1 concluído.')
   } finally {
     child.kill()
     await exited
