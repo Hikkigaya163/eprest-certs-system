@@ -1,4 +1,4 @@
-# EPREST Certificados v0.1
+# EPREST Certificados v0.2
 
 Painel interno de emissão de certificados. A equipe entra com e-mail e senha. O cadastro de usuários fica restrito ao Owner. Não existe formulário de inscrição pública, página de consulta nem API pública de validação neste serviço.
 
@@ -27,7 +27,7 @@ Os campos de assinatura são para preenchimento manual. Para impressão frente e
 - Em **Certificados**, procure por nome, CPF, empresa, curso ou AUT ID. Abra a linha para baixar a segunda via original e consultar o histórico. Alterações futuras nos cadastros preservam o PDF já emitido.
 - A situação **A vencer** inclui o dia do vencimento e os 30 dias anteriores. Depois disso aparece **Vencido**. A suspensão prevalece sobre as datas. Para suspender ou reativar, abra o registro como Owner e informe o motivo. A reativação preserva os prazos.
 - A suspensão fica registrada no histórico e bloqueia a segunda via e a inclusão nos novos ZIPs. Arquivos já distribuídos permanecem com os destinatários.
-- Uma combinação de CPF, curso e conclusão admite apenas uma emissão, mesmo se suspensa. A versão 0.1 não substitui um registro com erro por outra emissão com essa mesma combinação. Revise antes de confirmar.
+- Uma combinação de CPF, curso e conclusão admite apenas uma emissão, mesmo se suspensa. A versão 0.2 não substitui um registro com erro por outra emissão com essa mesma combinação. Revise antes de confirmar.
 
 ## Importar uma turma
 
@@ -56,6 +56,14 @@ O SQLite e os PDFs originais ficam em `dados/eprest.sqlite`. Enquanto o serviço
 
 Novos QR Codes usam `URL_CONSULTA` seguida de uma barra e do AUT ID. O padrão é `https://eprest.grupoamgbrasil.com/validar`. Defina o caminho definitivo **antes** de distribuir novos certificados. A página externa e a integração entre servidores são uma etapa posterior. Os PDFs da Alpha mantêm o endereço original. Os arquivos já baixados não mudam quando um registro é suspenso.
 
+## Atualização da v0.1 para a v0.2
+
+Preserve o arquivo `.env`, o nome do projeto Compose, o volume de registros e o de cópias. A abertura do banco cria a tabela de logotipos. As tabelas anteriores continuam com a mesma estrutura. A troca do processo encerra sessões e revisões pendentes.
+
+Antes de substituir o serviço, gere e verifique um backup. A partir da raiz da v0.2 empacotada, execute `node tools/check-upgrade.mjs --trial CAMINHO_DO_BACKUP` em ambiente isolado. A conferência usa uma cópia temporária. Depois da troca, execute `node tools/check-upgrade.mjs --check CAMINHO_DO_BACKUP` no novo serviço. O comando compara os registros da v0.1, inclusive os PDFs e eventos, sem exibir o conteúdo. Havendo atividade entre o backup e a conferência, investigue divergências antes de qualquer restauração.
+
+No Docker, prepare a imagem primeiro e use `up -d --no-deps --no-build eprest-certs` no mesmo projeto, com os mesmos arquivos Compose. Para voltar ao aplicativo anterior, selecione o commit e a imagem da v0.1 e recrie somente esse serviço. Preserve os volumes e os registros posteriores ao backup. A v0.1 permite baixar os PDFs arquivados, mas a prévia de novas emissões com marca personalizada requer a v0.2.
+
 ## Publicação isolada na VPS
 
 O projeto Compose se chama `eprest-certs`. O serviço roda sem privilégios e mantém registros e backups em dois volumes próprios. A configuração base não expõe porta no host. Use os arquivos Docker do repositório. A pasta gerada para execução local não substitui os fontes.
@@ -80,4 +88,20 @@ O backup no servidor usa `docker compose exec eprest-certs node tools/backup.js`
 
 O domínio está em `src/domain.js`, o acesso ao banco em `src/store.js`, os lotes em `src/sheets.js`, o PDF em `src/layout.js` e a entrada por terminal em `src/console.js`. O front-end usa arquivos locais de `public`. O comando `npm run build` gera o pacote executável e os ícones. Os testes usam bancos temporários. Para testar o servidor empacotado, use `TEST_ENTRY=eprest.cjs npm test` em um shell POSIX.
 
-O logo e o ícone vieram das referências da EPREST. As licenças das dependências estão em `LICENCAS.txt` e a da fonte Montserrat está em `public/fonts/OFL.txt`.
+O logo e o ícone vieram das referências da EPREST. As licenças das dependências estão em `LICENCAS.txt` e as das fontes Montserrat e Jost estão em `public/fonts/OFL.txt` e `public/fonts/OFL-Jost.txt`.
+
+## Temas e modelo de certificado
+
+O painel usa o menu horizontal em telas largas e mantém o menu recolhível em telas menores. O ícone de sol ou lua no topo do login e do painel muda a apresentação. A preferência fica neste navegador. Na primeira abertura, o sistema segue o tema do dispositivo.
+
+As novas emissões usam a composição modernista em duas páginas A4, com Jost incorporada. O cabeçalho exibe o logotipo à esquerda e o QR com o AUT ID à direita. As prévias anteriores preservam o modelo usado na emissão. O PDF armazenado continua sendo a fonte da segunda via. O tema do painel não altera a impressão. Consulte [o guia visual](DESIGN.md).
+
+## Trocar o logotipo
+
+1. Entre como Owner e abra **Configurações → Logotipo**.
+2. Clique em **Escolher imagem** e selecione um PNG, JPG ou WebP de até 2 MB. Prefira uma imagem visível sobre branco, sem margens grandes.
+3. Confira a prévia e clique em **Salvar logotipo**. Para desfazer uma escolha antes de salvar, use **Cancelar**. Para voltar ao padrão depois de salvar, use **Restaurar original**.
+
+A alteração vale para toda a equipe. A imagem ativa é pública para aparecer no login e no ícone da aba. A nova marca também aparece no menu, nas prévias e nas duas páginas das próximas emissões individuais e em lote. Se houver uma mudança de logo durante a conferência, revise a emissão novamente. Os certificados anteriores preservam a marca da emissão no histórico e na segunda via.
+
+As versões ficam no banco de dados e entram no backup normal. Para avaliar o sistema localmente, extraia o pacote em uma pasta nova. Antes de experimentar com dados existentes, faça um backup e use uma cópia em ambiente separado.

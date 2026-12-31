@@ -21,6 +21,7 @@ import {
   today,
   expires,
 } from './domain.js'
+import { encodeLogo } from './logo.js'
 import { layout, pdf } from './layout.js'
 
 const json = JSON.stringify
@@ -72,6 +73,7 @@ export class Store {
     )
     this.db.exec(
       'CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,name TEXT,username TEXT UNIQUE,pass TEXT,role TEXT,active INTEGER DEFAULT 1);' +
+        'CREATE TABLE IF NOT EXISTS logos(id INTEGER PRIMARY KEY, width INTEGER, height INTEGER, png BLOB);' +
         'CREATE TABLE IF NOT EXISTS persons(id TEXT PRIMARY KEY,version INTEGER,data TEXT);' +
         'CREATE TABLE IF NOT EXISTS courses(id TEXT PRIMARY KEY,version INTEGER,data TEXT,slug TEXT UNIQUE);' +
         'CREATE TABLE IF NOT EXISTS certs(code TEXT PRIMARY KEY,name TEXT,cpf TEXT,company TEXT,course TEXT,courseCode TEXT,courseName TEXT,conclusion TEXT,issued TEXT,expires TEXT,suspended INTEGER DEFAULT 0,batch TEXT,created TEXT,snapshot TEXT,pdf BLOB NOT NULL, UNIQUE(cpf,course,conclusion));' +
@@ -105,6 +107,27 @@ export class Store {
       this.db.exec('ROLLBACK')
       throw e
     }
+  }
+  // A new row selects a logo. A null row restores the built-in artwork.
+  // Prior images are referenced by ID from immutable certificate snapshots.
+  activeLogo() {
+    const latest = this.one('SELECT id,width,height FROM logos ORDER BY id DESC LIMIT 1')
+    return latest?.width ? { ...latest } : null
+  }
+  logoBytes(id) {
+    const row = this.one('SELECT png FROM logos WHERE id=?', id)
+    requireThat(row?.png, 'Logotipo não encontrado.', 404)
+    return Buffer.from(row.png)
+  }
+  changeLogo(user, bytes) {
+    requireThat(this.user(user.id)?.role === 'Owner', 'Acesso restrito ao Owner.', 403)
+    if (bytes === null) {
+      if (this.activeLogo()) this.run('INSERT INTO logos DEFAULT VALUES')
+      return null
+    }
+    const { width, height, png } = encodeLogo(bytes)
+    this.run('INSERT INTO logos(width,height,png) VALUES(?,?,?)', width, height, png)
+    return this.activeLogo()
   }
   hasUser() {
     return !!this.one('SELECT id FROM users')
@@ -180,6 +203,7 @@ export class Store {
     return {
       user,
       today: today(),
+      logoId: this.activeLogo()?.id ?? null,
       base: this.base,
       people,
       courses,
@@ -262,9 +286,10 @@ export class Store {
       r.expires = expires(r.conclusion, model.months)
     }
     if (/^\d{4}-\d\d-\d\d$/.test(input.issued)) r.issued = input.issued
-    return layout(r, this.base, true)
+    return layout({ ...r, brand: this.activeLogo() }, this.base, true)
   }
   prepare(rows, batch) {
+    const brand = this.activeLogo()
     const people = this.people(),
       courses = this.courses(),
       seen = new Set(),
@@ -309,6 +334,8 @@ export class Store {
           code: generateID(),
           base: this.base,
           qrVersion: 1,
+          artwork: 'editorial',
+          brand,
         }
         layout(record, this.base)
         result.expires = record.expires
@@ -334,11 +361,17 @@ export class Store {
   async issue(prepared, user) {
     const { entries, results } = prepared
     requireThat(entries.length && entries.length === results.length, 'Revise as linhas com erro.')
+    const approved = entries[0].record.brand?.id
+    const checkLogo = () =>
+      requireThat(this.activeLogo()?.id === approved, 'O logotipo mudou. Revise a emissão novamente.', 409)
+    checkLogo()
+    const image = approved ? this.logoBytes(approved) : undefined
     const batch = prepared.batch ? randomUUID() : null
     // PDF generation never holds an open transaction while awaiting I/O.
     const files = []
-    for (const { record } of entries) files.push(await pdf(layout(record, record.base), record.code))
+    for (const { record } of entries) files.push(await pdf(layout(record, record.base), record.code, image))
     return this.transaction(() => {
+      checkLogo()
       requireThat(this.user(user.id), 'Conta desativada.', 403)
       for (const [i, { record: r, company }] of entries.entries()) {
         const m = r.course
@@ -413,7 +446,12 @@ export class Store {
       model: s.course,
       base: s.base,
       events: this.all('SELECT * FROM events WHERE code=? ORDER BY id DESC', code),
-      pages: layout(s, s.qrVersion ? s.base : s.base + '/validar'),
+      pages: layout(
+        s,
+        s.qrVersion ? s.base : s.base + '/validar',
+        false,
+        !['modern', 'editorial'].includes(s.artwork),
+      ),
     }
   }
   verify(code) {

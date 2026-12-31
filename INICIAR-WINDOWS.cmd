@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title EPREST - Certificados v0.1
+title EPREST - Certificados v0.2
 echo.
 echo   EPREST - Certificados
 echo   Abra http://127.0.0.1:3510 se o navegador nao abrir.

@@ -8,7 +8,196 @@ const esc = (x) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   )
 const icon = (n) => `<svg class="icon" aria-hidden="true"><use href="/icons.svg#${n}"></use></svg>`
-const logo = '<img src="/eprest.png" class="logo" alt="EPREST Escola da Prevenção">'
+// Preferência local de apresentação. A prévia A4 usa apenas as cores do documento.
+const colorPreference = matchMedia('(prefers-color-scheme: dark)')
+const themeKey = 'eprest-tema'
+let chosenTheme
+try {
+  chosenTheme = localStorage.getItem(themeKey)
+} catch {
+  /* Armazenamento opcional. */
+}
+function applyTheme() {
+  const dark = chosenTheme === 'dark' || (chosenTheme !== 'light' && colorPreference.matches)
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+  const button = $('.themeToggle')
+  if (button) button.outerHTML = themeButton()
+}
+function themeButton() {
+  const dark = document.documentElement.dataset.theme === 'dark'
+  const label = dark ? 'Ativar modo claro' : 'Ativar modo escuro'
+  return `<button type="button" class="themeToggle" aria-label="${label}" title="${label}">${icon(dark ? 'sun' : 'moon')}</button>`
+}
+applyTheme()
+colorPreference.addEventListener('change', applyTheme)
+root.addEventListener('click', (event) => {
+  if (!event.target.closest('.themeToggle')) return
+  chosenTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
+  try {
+    localStorage.setItem(themeKey, chosenTheme)
+  } catch {
+    /* Funciona nesta sessão. */
+  }
+  applyTheme()
+  $('.themeToggle').focus({ preventScroll: true })
+})
+let logoId = null
+const logoURL = () => (logoId ? '/logo.png?v=' + logoId : '/eprest.png')
+const logo = () => `<img src="${logoURL()}" class="logo" alt="EPREST Escola da Prevenção">`
+const logoChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('eprest-logo') : null
+function applyLogo(id) {
+  logoId = id || null
+  document.documentElement.toggleAttribute('data-custom-logo', !!logoId)
+  $('link[rel="icon"]').href = logoId ? logoURL() : '/icon.svg'
+  for (const img of $$('.logo')) img.src = logoURL()
+}
+async function refreshLogo() {
+  const { logoId: id } = await api('brand')
+  if (id === logoId) return
+  applyLogo(id)
+  if (!state) return
+  state.logoId = id
+  if ($('#brandForm') && !$('#brandFile').files.length) settings()
+  if ($('.intro-sample')) refreshSample()
+  if ($('#issue')) await studentPreview()
+  if ($('#course')) await modelPreview()
+}
+function refreshSample() {
+  const sample = $('.intro-sample')
+  if (!sample) return
+  const current = logoId
+  if (!current) {
+    sample.innerHTML = '<img src="/amostra.png" alt="Amostra NR-35">'
+    return
+  }
+  api('preview', { sample: state.courses[0].id })
+    .then((pages) => {
+      if (sample.isConnected && current === logoId) sample.innerHTML = certSvg(pages[0])
+    })
+    .catch(() => {
+      if (sample.isConnected) sample.replaceChildren()
+    })
+}
+function brandingCard() {
+  return `<section class="card stack branding">
+    <div class="spread"><h2>Logotipo</h2>${logoId ? button('Restaurar original', 'rotate-ccw', 'reset-logo', 'plain') : ''}</div>
+    <p>O logotipo aparece no login, no painel e nas duas páginas dos novos certificados. Os já emitidos mantêm a marca original.</p>
+    <form id="brandForm">
+      <div class="brandChoice">
+        <div class="brandProof"><img alt="Prévia do logotipo" src="${logoURL()}"></div>
+        <div class="brandPicker">
+          <label class="btn" for="brandFile">${icon('upload')}Escolher imagem<input id="brandFile" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="brandHelp"></label>
+          <small id="brandHelp">PNG, JPG ou WebP de até 2 MB.</small>
+          <small>Use uma imagem visível em fundo branco.</small>
+        </div>
+      </div>
+      <div role="alert" class="errors brandError" hidden></div>
+      <div class="spread brandActions">
+        <span id="brandStatus" role="status">${logoId ? 'Logotipo personalizado' : 'Logotipo original da EPREST'}</span>
+        <div class="row">${button('Cancelar', 'x', 'discard-logo', 'plain', 'hidden')}${submit('Salvar logotipo', 'save', 'disabled')}</div>
+      </div>
+    </form>
+  </section>`
+}
+// Decode supported raster formats locally. Only resized pixels are sent on explicit save.
+async function prepareLogo(file) {
+  if (!file || file.size > 2 * 1024 * 1024) throw Error('Escolha uma imagem de até 2 MB.')
+  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer())
+  const tag = String.fromCharCode(...head)
+  const valid =
+    (file.type === 'image/png' && tag.startsWith('\x89PNG\r\n\x1a\n')) ||
+    (file.type === 'image/jpeg' && tag.startsWith('\xff\xd8\xff')) ||
+    (file.type === 'image/webp' && tag.startsWith('RIFF') && tag.slice(8) === 'WEBP')
+  if (!valid) throw Error('Escolha um arquivo PNG, JPG ou WebP válido.')
+  let bitmap
+  try {
+    bitmap = await createImageBitmap(file)
+  } catch {
+    throw Error('Não foi possível ler a imagem. Escolha outro arquivo.')
+  }
+  const canvas = document.createElement('canvas')
+  const factor = Math.min(1, 1024 / bitmap.width, 480 / bitmap.height)
+  canvas.width = Math.max(1, Math.round(bitmap.width * factor))
+  canvas.height = Math.max(1, Math.round(bitmap.height * factor))
+  const ctx = canvas.getContext('2d')
+  try {
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  } finally {
+    bitmap.close()
+  }
+  const h = new DataView(new ArrayBuffer(8))
+  h.setUint32(0, canvas.width)
+  h.setUint32(4, canvas.height)
+  const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data
+  return { src: canvas.toDataURL('image/png'), data: new File([h.buffer, rgba], 'logo.rgba') }
+}
+function wireLogoForm() {
+  const form = $('#brandForm')
+  if (!form) return
+  const input = $('#brandFile'),
+    status = $('#brandStatus'),
+    proof = $('.brandProof img', form)
+  const save = $('[type=submit]', form),
+    discard = $('[data-action=discard-logo]', form)
+  const error = $('.brandError', form)
+  let pending
+  input.addEventListener('change', async () => {
+    const file = input.files[0]
+    if (!file) return
+    pending = null
+    error.hidden = true
+    save.disabled = true
+    discard.hidden = false
+    proof.src = logoURL()
+    status.textContent = 'Preparando imagem…'
+    try {
+      const next = await prepareLogo(file)
+      if (input.files[0] !== file || !form.isConnected) return
+      pending = next.data
+      proof.src = next.src
+      status.textContent = file.name + ' · Prévia'
+      save.disabled = false
+    } catch (e) {
+      if (input.files[0] !== file) return
+      status.textContent = 'Nenhuma alteração salva'
+      input.value = ''
+      error.textContent = e.message
+      error.hidden = false
+    }
+  })
+  discard.addEventListener('click', () => {
+    settings()
+    $('#brandFile').focus()
+  })
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!pending || save.disabled) return
+    save.disabled = input.disabled = discard.disabled = true
+    const reset = $('[data-action=reset-logo]')
+    if (reset) reset.disabled = true
+    error.hidden = true
+    try {
+      await saveBrand('logo', pending)
+    } catch (e) {
+      error.textContent = e.message
+      error.hidden = false
+    } finally {
+      save.disabled = input.disabled = discard.disabled = false
+      if (reset) reset.disabled = false
+    }
+  })
+}
+async function saveBrand(path, data) {
+  const result = await api(path, data)
+  state.logoId = result.logoId
+  applyLogo(result.logoId)
+  logoChannel?.postMessage('updated')
+  if ($('#brandForm')) settings()
+  if ($('.intro-sample')) refreshSample()
+  notify(result.logoId ? 'Logotipo atualizado.' : 'Logotipo original restaurado.')
+}
 const br = (d) => (d ? d.split('-').reverse().join('/') : 'Sem vencimento')
 const duration = (m) =>
   [m >= 60 ? Math.floor(m / 60) + ' h' : '', m % 60 ? (m % 60) + ' min' : ''].filter(Boolean).join(' ')
@@ -124,15 +313,15 @@ function guilloche() {
 }
 function auth() {
   root.innerHTML = `<main class="auth">
-  <aside class="cover"><div class="coverLogo">${logo}</div>${guilloche()}<div class="coverFoot">Gestão de certificados<span>v0.1</span></div></aside>
-  <section><div class="authform">${logo}<div class="eyebrow">EPREST &nbsp; / &nbsp; Certificados</div>
+  <aside class="cover"><div class="coverLogo">${logo()}</div>${guilloche()}<div class="coverFoot">Gestão de certificados<span>v0.2</span></div></aside>
+  <section><div class="authform">${logo()}<div class="eyebrow">EPREST &nbsp; / &nbsp; Certificados</div>
   <h1>Acesso da equipe</h1>
   <form id="login" method="post">
     ${field('E-mail', input('email', '', 'type="email" autocomplete="username" maxlength="254" required autocapitalize="none" placeholder="seu@email.com"'))}
     ${secretField('Senha', 'password')}${errors}
     ${submit('Entrar', 'arrow-right')}
   </form>
-  <p class="help">${icon('lock-keyhole')}<span>Precisa de acesso? Fale com o responsável pelo painel na EPREST.</span></p></div></section>
+  <p class="help">${icon('lock-keyhole')}<span>Precisa de acesso? Fale com o responsável pelo painel na EPREST.</span></p></div>${themeButton()}</section>
  </main>`
 }
 function head(title, sub, actions = '') {
@@ -140,14 +329,15 @@ function head(title, sub, actions = '') {
 }
 function shell() {
   const active = route === 'curso' ? 'cursos' : route
-  root.innerHTML = `<div class="shell"><aside class="side"><div class="brand">${logo}</div><div class="product">CERTIFICADOS</div>
-    <nav>${nav.map(([r, t, i], j) => (j === 3 ? '<div class="label">CADASTROS</div>' : j === 5 ? '<hr>' : '') + `<a href="#${r}" class="${r === active ? 'active' : ''}">${icon(i)}${t}</a>`).join('')}</nav>
-    <div class="sideFoot"><div class="profile"><div class="avatar">${esc(state.user.name[0].toUpperCase())}</div><div><b>${esc(state.user.name)}</b><small>${state.user.role}</small></div>${actionIcon('Sair', 'log-out', 'logout')}</div></div>
+  root.innerHTML = `<div class="shell"><aside class="side"><div class="brand">${logo()}</div><div class="product">CERTIFICADOS</div>
+    <nav>${nav.map(([r, t, i], j) => (j === 3 ? '<div class="label">CADASTROS</div>' : j === 5 ? '<hr>' : '') + `<a href="#${r}" class="${r === active ? 'active' : ''}"${r === active ? ' aria-current="page"' : ''}>${icon(i)}${t}</a>`).join('')}</nav>
+    <div class="sideFoot"><div class="profile"><div class="avatar">${esc(state.user.name[0].toUpperCase())}</div><div><b title="${esc(state.user.name)}">${esc(state.user.name)}</b><small>${state.user.role}</small></div>${actionIcon('Sair', 'log-out', 'logout')}</div></div>
     </aside><button class="shade" data-action="menu" aria-label="Fechar menu"></button>
-    <div class="workspace"><div class="bar">${actionIcon('Menu', 'menu', 'menu')}<span>EPREST</span><span class="slash">/</span><strong>${esc(nav.find((n) => n[0] === active)?.[1] || 'Certificados')}</strong><small>v0.1</small></div><main class="content"></main></div></div>`
+    <div class="workspace"><div class="bar">${actionIcon('Menu', 'menu', 'menu')}<span>EPREST</span><span class="slash">/</span><strong>${esc(nav.find((n) => n[0] === active)?.[1] || 'Certificados')}</strong><small>v0.2</small>${themeButton()}</div><main class="content"></main></div></div>`
 }
 function setView(html) {
   $('.content').innerHTML = html
+  refreshSample()
 }
 function options(items, value = '', empty = 'Selecione') {
   return (
@@ -163,7 +353,7 @@ function courseOptions(onlyReady = false) {
 function onboarding() {
   const people = state.people.length
   return `<div class="intro"><div class="introtext"><div class="eyebrow">PRIMEIROS PASSOS</div><h2>${people ? 'Configure o primeiro curso' : 'Prepare a primeira emissão'}</h2><p>${people ? 'Vincule os profissionais ao curso e escolha quais credenciais irão para o certificado.' : 'Cadastre um instrutor e selecione as credenciais no curso. O modelo da NR-35 já está disponível para revisão.'}</p>
-    <div class="row">${people ? go('Configurar curso', 'book-open', 'cursos', 'primary') : go('Cadastrar instrutor', 'user-round-plus', 'instrutores/novo', 'primary')}${button('Ver modelo', 'eye', 'sample', '', codeAttr(state.courses[0].id))}</div></div><img src="/amostra.png" alt="Amostra NR-35"></div>`
+    <div class="row">${people ? go('Configurar curso', 'book-open', 'cursos', 'primary') : go('Cadastrar instrutor', 'user-round-plus', 'instrutores/novo', 'primary')}${button('Ver modelo', 'eye', 'sample', '', codeAttr(state.courses[0].id))}</div></div><div class="intro-sample"></div></div>`
 }
 function historyPage() {
   setView(
@@ -199,8 +389,9 @@ function certSvg(ops) {
     .map(([t, x, y, a, b, c, d, w]) => {
       if (t === 'r') return `<rect x="${x}" y="${y}" width="${a}" height="${b}" fill="${c}"/>`
       if (t === 'p') return `<path d="${x}" fill="${y}"/>`
-      if (t === 'logo') return `<image href="/eprest.png" x="${x}" y="${y}" width="${a}" height="${b}"/>`
-      return `<text x="${x}" y="${y}" font-size="${b}" font-weight="${c ? 700 : 400}" fill="${d}" textLength="${w}" lengthAdjust="spacingAndGlyphs">${esc(a)}</text>`
+      if (t === 'logo')
+        return `<image href="${Number.isSafeInteger(c) ? '/api/logos/' + c + '.png' : '/eprest.png'}" x="${x}" y="${y}" width="${a}" height="${b}"/>`
+      return `<text x="${x}" y="${y}" font-size="${b}" font-family="${c >= 2 ? 'Jost' : 'Montserrat'}" font-weight="${c % 2 ? 700 : 400}" fill="${d}" textLength="${w}" lengthAdjust="spacingAndGlyphs">${esc(a)}</text>`
     })
     .join('')}</svg>`
 }
@@ -467,7 +658,12 @@ function bulkReview(r) {
 function settings() {
   const me = state.user
   setView(
-    head('Configurações', 'Gerencie a senha e os acessos da equipe.') +
+    head(
+      'Configurações',
+      me.role === 'Owner'
+        ? 'Gerencie a marca, a senha e os acessos da equipe.'
+        : 'Gerencie a senha e os acessos da equipe.',
+    ) +
       `<div class="columns"><div class="stack">
   <section class="card stack"><h2>Minha conta</h2>
   <div class="personRow"><span class="avatar">${esc(me.name[0].toUpperCase())}</span><div><b>${esc(me.name)}</b><small>${esc(me.email)}</small></div>${pill(me.role, 'blue')}</div>
@@ -476,9 +672,11 @@ function settings() {
   <p>Os novos certificados apontam para o portal da EPREST. Cada endereço termina com o AUT ID.</p>
   <div class="address">${esc(state.base)}/<strong>AUT-ID</strong></div>
   <small>A equipe do portal precisa ativar a página antes da primeira consulta externa.</small></section></div>
+  <div class="stack">${me.role === 'Owner' ? brandingCard() : ''}
   <section class="card stack"><h2>Acessos da equipe</h2><p>Administradores cadastram cursos, emitem e baixam certificados. O Owner também gerencia os acessos e pode suspender ou reativar certificados.</p>
-  ${me.role === 'Owner' ? '<div>' + state.users.map((u) => `<div class="spread user"><div><b>${esc(u.name)}</b><small>${esc(u.email)}</small><small>${u.role} · ${u.active ? 'Ativo' : 'Inativo'}</small></div>${u.role === 'Admin' ? button(u.active ? 'Desativar' : 'Ativar', u.active ? 'ban' : 'check', 'user-toggle', 'plain', codeAttr(u.id)) : ''}</div>`).join('') + '</div>' + button('Adicionar administrador', 'user-round-plus', 'user-add', 'primary') : '<small>Para incluir ou desativar uma conta, fale com o Owner.</small>'}</section></div>`,
+  ${me.role === 'Owner' ? '<div>' + state.users.map((u) => `<div class="spread user"><div><b>${esc(u.name)}</b><small>${esc(u.email)}</small><small>${u.role} · ${u.active ? 'Ativo' : 'Inativo'}</small></div>${u.role === 'Admin' ? button(u.active ? 'Desativar' : 'Ativar', u.active ? 'ban' : 'check', 'user-toggle', 'plain', codeAttr(u.id)) : ''}</div>`).join('') + '</div>' + button('Adicionar administrador', 'user-round-plus', 'user-add', 'primary') : '<small>Para incluir ou desativar uma conta, fale com o Owner.</small>'}</section></div></div>`,
   )
+  wireLogoForm()
 }
 async function render() {
   const [page, id] = location.hash.slice(1).split('/')
@@ -487,6 +685,7 @@ async function render() {
   clearTimeout(liveTimer)
   previewSeq++
   state = await api('state')
+  applyLogo(state.logoId)
   if (!$('#root')) return
   shell()
   window.scrollTo(0, 0)
@@ -558,6 +757,11 @@ document.addEventListener('submit', (e) => {
     const message = $('.errors', dialog.open ? dialog : root)
     if (message) message.hidden = true
     try {
+      if (f.id === 'resetBrand') {
+        await saveBrand('logo/reset', {})
+        dialog.close()
+        return
+      }
       if (f.id === 'password') {
         if (data.password !== data.confirm) throw Error('As novas senhas não coincidem.')
         await api('password', { password: data.password, currentPassword: data.currentPassword })
@@ -574,6 +778,7 @@ document.addEventListener('submit', (e) => {
         const credentials = $$('[name="cred"]', f).map((i) => ({ id: i.dataset.id, label: i.value }))
         const out = await api('people', { ...data, id, version: p?.version, credentials })
         state = await api('state')
+        applyLogo(state.logoId)
         dialog.close()
         notify('Instrutor salvo.')
         if (route === 'curso') {
@@ -631,6 +836,16 @@ document.addEventListener(
       if (open) $('nav a.active').focus()
     }
     if (a === 'close') dialog.close()
+    if (a === 'reset-logo') {
+      openModal(
+        'Restaurar logotipo original',
+        `<form id="resetBrand">
+        <div class="brandProof"><img src="/eprest.png" alt="Logotipo original da EPREST"></div>
+        <p>A marca original voltará ao login, ao painel e às próximas emissões. Os certificados anteriores serão preservados.</p>
+        <div class="row end">${button('Cancelar', 'x', 'close')}${submit('Restaurar logotipo', 'rotate-ccw')}</div>
+      </form>`,
+      )
+    }
     if (a === 'logout') {
       await api('logout', {})
       location.href = '/'
@@ -797,7 +1012,13 @@ document.addEventListener(
   }),
 )
 async function start() {
-  const session = await api('session')
+  const [session, brand] = await Promise.all([api('session'), api('brand')])
+  applyLogo(brand.logoId)
+  const sync = () => refreshLogo().catch(() => {})
+  logoChannel?.addEventListener('message', sync)
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) sync()
+  })
   if (!session.user) return auth()
   window.addEventListener('hashchange', guard(render))
   await render()

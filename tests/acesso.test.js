@@ -63,6 +63,10 @@ test('O painel não expõe consulta, cadastro público, API de verificação nem
   for (const url of ['/validar', '/validar/EXEMPLO', '/api/validar/EXEMPLO', '/api/setup'])
     assert.equal((await call(url, url === '/api/setup' ? owner : null)).status, 404, url)
   assert.equal((await call('/api/state')).status, 401)
+  assert.deepEqual(await (await call('/api/brand')).json(), { logoId: null })
+  assert.equal((await call('/logo.png')).headers.get('content-type'), 'image/png')
+  assert.equal((await call('/api/logos/1.png')).status, 401)
+  assert.equal((await call('/api/logo', {})).status, 401)
   assert.deepEqual(await (await call('/api/session')).json(), { user: null })
   assert.equal((await call('/api/login', owner, '', 'https://outro.example.test')).status, 403)
   assert.equal((await call('/api/login', { username: 'owner', password: owner.password })).status, 401)
@@ -82,6 +86,9 @@ test('O painel não expõe consulta, cadastro público, API de verificação nem
   assert.equal(state.users.length, 2)
   assert.ok(!JSON.stringify(state).includes('pass'))
   const a = await enter(admin)
+  for (const path of ['/api/logo', '/api/logo/reset']) {
+    assert.equal((await call(path, {}, a)).status, 403)
+  }
   assert.equal((await call('/api/users', { ...owner }, a)).status, 403)
   const changed = secret()
   assert.equal((await call('/api/password', { currentPassword: 'errada', password: changed }, a)).status, 400)

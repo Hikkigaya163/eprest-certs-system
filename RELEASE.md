@@ -1,10 +1,13 @@
-# EPREST Certificados v0.1
+# EPREST Certificados v0.2
 
-O painel atende a equipe interna. O Owner cria contas com e-mail e senha e pode interromper o acesso de um administrador. A troca de senha encerra as sessões anteriores.
+- O painel tem temas claro e escuro. A preferência fica salva no navegador.
+- Em **Configurações → Logotipo**, o Owner pode escolher, conferir e restaurar a marca. O sistema aceita PNG, JPG e WebP de até 2 MB.
+- A marca aparece no login, no menu, no ícone da aba e nas duas páginas dos novos certificados. O modelo A4 horizontal usa Jost, com QR Code e AUT ID nas duas faces.
+- A emissão individual e em lote confere se a marca mudou durante a revisão. Os certificados anteriores mantêm as prévias e os PDFs arquivados.
+- As versões do logotipo entram no backup do banco. Um utilitário permite testar a atualização em uma cópia e comparar os dados com a versão anterior.
 
-- A consulta pública saiu do painel e da API HTTP. Os novos QR Codes apontam para o portal EPREST. A integração externa será feita no portal.
-- A tela de entrada, os filtros de situação, os detalhes e a gestão da equipe foram revisados para desktop e celular.
-- A edição dos cursos preserva a segunda via das emissões anteriores. O AUT ID pode ser copiado nos detalhes.
-- Os pacotes usados na leitura de planilhas foram atualizados.
+## Instalação e atualização
 
-Para instalar, consulte o README. O ZIP de execução requer Node.js 24.24.0. O código-fonte inclui a configuração Docker. As contas da Alpha que usavam apelido precisam ser vinculadas a um e-mail antes do primeiro login.
+O ZIP de execução requer Node.js 24.24.0. Para Docker, use o código-fonte da tag v0.2. Faça uma cópia verificada antes de atualizar e mantenha os mesmos volumes. A v0.2 cria a tabela de logotipos automaticamente. Após reiniciar o serviço, entre novamente com a conta existente.
+
+A página externa de consulta continua a cargo do portal EPREST. Os QR Codes preservam o destino configurado.

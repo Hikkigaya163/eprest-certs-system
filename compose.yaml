@@ -2,7 +2,7 @@ name: eprest-certs
 services:
   eprest-certs:
     build: .
-    image: eprest-certs:0.1
+    image: eprest-certs:0.2
     restart: unless-stopped
     init: true
     read_only: true

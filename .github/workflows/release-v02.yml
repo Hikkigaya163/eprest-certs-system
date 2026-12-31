@@ -1,0 +1,60 @@
+name: EPREST Certificados v0.2
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-v02.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: eprest-release-v02
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+      - run: npm ci --ignore-scripts --no-fund --no-audit
+      - run: npm run build && npm test && TEST_ENTRY=eprest.cjs npm test
+      - name: Montar ZIP de execução sem dados
+        run: |
+          mkdir -p EPREST-Certificados-v0.2/tools
+          cp -R public eprest.cjs package.json DESIGN.md README.md RELEASE.md LICENCAS.txt LEIA-PRIMEIRO.txt *.cmd EPREST-Certificados-v0.2/
+          cp tools/backup.js tools/check-upgrade.mjs EPREST-Certificados-v0.2/tools/
+          test "$(node -p "require('./package.json').version")" = 0.2.0
+          node --check EPREST-Certificados-v0.2/eprest.cjs
+          zip -qr EPREST-Certificados-v0.2.zip EPREST-Certificados-v0.2
+          unzip -tq EPREST-Certificados-v0.2.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pacote
+          path: EPREST-Certificados-v0.2.zip
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: pacote
+      - name: Publicar sem substituir uma versão existente
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view v0.2 >/dev/null 2>&1; then
+            echo "A versão v0.2 já existe."
+            exit 1
+          fi
+          gh release create v0.2 EPREST-Certificados-v0.2.zip --target "$GITHUB_SHA" --title "EPREST Certificados v0.2" --notes-file RELEASE.md

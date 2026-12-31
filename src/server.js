@@ -87,7 +87,13 @@ const files = {
   '/icon.svg': 'icon.svg',
   '/icons.svg': 'icons.svg',
 }
-for (const f of ['Montserrat_400Regular.ttf', 'Montserrat_700Bold.ttf']) files['/fonts/' + f] = 'fonts/' + f
+for (const f of [
+  'Montserrat_400Regular.ttf',
+  'Montserrat_700Bold.ttf',
+  'Jost_400Regular.ttf',
+  'Jost_700Bold.ttf',
+])
+  files['/fonts/' + f] = 'fonts/' + f
 const mime = {
   js: 'text/javascript',
   html: 'text/html',
@@ -132,6 +138,11 @@ const server = http.createServer(async (req, res) => {
         403,
       )
     }
+    if (!post && path === '/api/brand') return send({ logoId: db.activeLogo()?.id ?? null })
+    if (!post && path === '/logo.png') {
+      const current = db.activeLogo()
+      return send(current ? db.logoBytes(current.id) : fs.readFileSync('public/eprest.png'), 200, mime.png)
+    }
     if (!post && path === '/health') return send({ ok: true })
     if (!post && Object.hasOwn(files, path)) {
       const file = files[path]
@@ -170,6 +181,14 @@ const server = http.createServer(async (req, res) => {
       return send({ ok: true })
     }
     requireThat(user, 'Entre novamente para continuar.', 401)
+    const savedLogo = path.match(/^\/api\/logos\/([1-9]\d{0,14})\.png$/)
+    if (!post && savedLogo) return send(db.logoBytes(Number(savedLogo[1])), 200, mime.png)
+    if (post && (path === '/api/logo' || path === '/api/logo/reset')) {
+      requireThat(user.role === 'Owner', 'Acesso restrito ao Owner.', 403)
+      const bytes = path === '/api/logo' ? await input(req, true) : null
+      const next = db.changeLogo(user, bytes)
+      return send({ logoId: next?.id ?? null })
+    }
     if (post && path === '/api/logout') {
       sessions.delete(token)
       res.setHeader('Set-Cookie', cookie('', 0))
@@ -267,7 +286,7 @@ async function start() {
   }
   server.listen(port, host, () => {
     console.log(
-      '\n EPREST Certificados v0.1\n ' +
+      '\n EPREST Certificados v0.2\n ' +
         base +
         '\n Mantenha esta janela aberta. Para encerrar, pressione Ctrl+C.\n',
     )

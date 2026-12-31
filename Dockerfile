@@ -13,7 +13,7 @@ WORKDIR /app
 RUN mkdir -p /app/dados /app/backups && chown node:node /app/dados /app/backups
 COPY --from=build /build/eprest.cjs ./
 COPY --from=build /build/public ./public
-COPY --from=build /build/tools/backup.js ./tools/backup.js
+COPY --from=build /build/tools/backup.js /build/tools/check-upgrade.mjs ./tools/
 USER node
 EXPOSE 3510
 CMD ["node","eprest.cjs"]
