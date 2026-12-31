@@ -1,0 +1,8 @@
+services:
+  eprest-certs:
+    networks:
+      - proxy
+networks:
+  proxy:
+    external: true
+    name: ${REDE_CADDY:?Informe a rede existente do proxy}

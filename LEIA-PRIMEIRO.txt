@@ -1,0 +1,19 @@
+﻿EPREST Certificados v0.1
+Painel interno de emissão
+
+1. Extraia o ZIP completo. Abra INICIAR-WINDOWS.cmd e mantenha a janela aberta.
+   Pacotes sem a pasta runtime precisam do Node.js 24.24.0.
+2. No primeiro uso, digite o e-mail do Owner e defina uma senha de pelo menos
+   12 caracteres. A senha não aparece na tela. Se o banco veio da Alpha,
+   siga a orientação de migração no README antes de entrar.
+3. Abra http://127.0.0.1:3510 e entre com o e-mail e a senha.
+4. Em Configurações, adicione as pessoas da equipe que podem emitir.
+5. Cadastre os instrutores e configure os cursos. Confira as credenciais,
+   a validade e o programa da NR-35 de exemplo antes de emitir.
+6. Em Emissão em lote, baixe os modelos em CSV ou Excel.
+7. Execute BACKUP-WINDOWS.cmd para criar uma cópia verificada. Mantenha a
+   pasta dados em local protegido. Para encerrar, use Ctrl+C.
+
+A consulta externa pertence ao portal da EPREST e ainda precisa ser ativada
+lá. O QR Code usa o endereço do portal definido no servidor. Alterar esse
+endereço não modifica os PDFs antigos.

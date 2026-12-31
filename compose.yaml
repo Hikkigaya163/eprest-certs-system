@@ -1,0 +1,37 @@
+name: eprest-certs
+services:
+  eprest-certs:
+    build: .
+    image: eprest-certs:0.1
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 100
+    environment:
+      HOST_EP: "0.0.0.0"
+      URL_PUBLICA: ${URL_PUBLICA:-https://certs.grupoamgbrasil.com}
+      URL_CONSULTA: ${URL_CONSULTA:-https://eprest.grupoamgbrasil.com/validar}
+      PROXY_CONFIAVEL: "1"
+    volumes:
+      - registros:/app/dados
+      - copias:/app/backups
+    healthcheck:
+      test: ["CMD", "node","-e","require('node:http').get({host:'127.0.0.1',port:3510,path:'/health',headers:{host:new URL(process.env.URL_PUBLICA).host}},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      retries: 3
+      start_period: 8s
+      timeout: 5s
+    logging:
+      options:
+        max-size: "8m"
+        max-file: "3"
+volumes:
+  registros:
+  copias:

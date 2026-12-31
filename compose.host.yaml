@@ -1,0 +1,4 @@
+services:
+  eprest-certs:
+    ports:
+      - "127.0.0.1:3510:3510"

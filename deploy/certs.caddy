@@ -1,0 +1,4 @@
+certs.grupoamgbrasil.com {
+  encode zstd gzip
+  reverse_proxy eprest-certs:3510
+}
